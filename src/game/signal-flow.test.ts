@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { monologueDue, canOpenSignalDoor, SIGNAL_MONOLOGUE, signalMovement } from "./signal-flow";
+import { monologueDue, canOpenSignalDoor, SIGNAL_MONOLOGUE, signalMovement, pullTrigger, stalkerInView, stalkerStep, stalkerHit, SIGNAL_AMMO, STALKER_SPAWN_Z } from "./signal-flow";
 
 describe("signal corridor", () => {
   it("allows a full 360-degree turn without changing the movement position", () => {
@@ -32,5 +32,37 @@ describe("signal corridor", () => {
   it("the far door only opens at the end of the corridor", () => {
     assert.equal(canOpenSignalDoor(5), false);
     assert.equal(canOpenSignalDoor(56), true);
+  });
+});
+
+describe("signal stalker & sidearm", () => {
+  it("has 6 rounds and fires only while aiming", () => {
+    assert.equal(SIGNAL_AMMO, 6);
+    assert.deepEqual(pullTrigger(6, false), { result: "none", ammo: 6 });
+    assert.deepEqual(pullTrigger(6, true), { result: "shot", ammo: 5 });
+    assert.deepEqual(pullTrigger(0, true), { result: "dry", ammo: 0 });
+  });
+  it("spawns after a third of the corridor", () => assert.equal(STALKER_SPAWN_Z, 20));
+  it("six shots exhaust the magazine without a reload", () => {
+    let ammo = SIGNAL_AMMO;
+    for (let i = 0; i < 6; i++) { const shot = pullTrigger(ammo, true); assert.equal(shot.result, "shot"); ammo = shot.ammo; }
+    assert.deepEqual(pullTrigger(ammo, true), { result: "dry", ammo: 0 });
+  });
+  it("only hits the visible suit under the crosshair", () => {
+    assert.equal(stalkerHit(0, 8, -1), true);
+    assert.equal(stalkerHit(0.5, 8, -1), false);
+    assert.equal(stalkerHit(0, -8, -1), false);
+    assert.equal(stalkerHit(0, 8, -2), false);
+  });
+  it("is out of view behind, in view after turning", () => {
+    assert.equal(stalkerInView(0, 25, 0, 0, 15), false);
+    assert.equal(stalkerInView(0, 25, Math.PI, 0, 15), true);
+  });
+  it("freezes when seen, approaches when unseen, vanishes within 1.5 m", () => {
+    assert.equal(stalkerStep(25, 15, true, 1).z, 15);
+    assert.ok(stalkerStep(25, 15, false, 1).z > 15);
+    const r = stalkerStep(25, 23.6, false, 0.1);
+    assert.equal(r.vanished, true);
+    assert.equal(r.z, 16);
   });
 });

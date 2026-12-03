@@ -294,3 +294,71 @@ export function metalGroan() {
   osc.start(t); osc.stop(t + 3);
   osc.onended = () => { osc.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
+
+function noiseBurst(seconds: number, freq: number, q: number, amp: number, type: BiquadFilterType = "bandpass", delay = 0) {
+  const c = getCtx();
+  if (!c) return;
+  const t = c.currentTime + delay;
+  const buf = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
+  const s = c.createBufferSource(); s.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = c.createGain(); g.gain.value = amp * masterVolume;
+  s.connect(f).connect(g).connect(c.destination); s.start(t);
+  s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+}
+
+export function wetStep(volume = 1) {
+  noiseBurst(0.35, 260, 2, 0.12 * volume, "lowpass");
+  noiseBurst(0.2, 900, 3, 0.03 * volume, "bandpass", 0.08);
+}
+
+export function gunshot() {
+  const c = getCtx();
+  if (!c) return;
+  noiseBurst(0.18, 1800, 0.7, 0.5, "lowpass");
+  const t = c.currentTime;
+  const o = c.createOscillator(); o.type = "square";
+  o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.2);
+  const g = c.createGain(); g.gain.setValueAtTime(0.25 * masterVolume, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.3);
+  // wet underwater echo
+  [0.22, 0.5, 0.85].forEach((d, i) => noiseBurst(0.5, 320 - i * 60, 1.5, 0.12 / (i + 1), "lowpass", d));
+}
+
+export function dryClick() { noiseBurst(0.04, 3200, 6, 0.15); noiseBurst(0.03, 2200, 6, 0.08, "bandpass", 0.06); }
+
+export function heavySplash() {
+  noiseBurst(1.2, 220, 0.8, 0.35, "lowpass");
+  noiseBurst(0.8, 600, 1, 0.1, "bandpass", 0.15);
+  noiseBurst(1.6, 140, 1, 0.12, "lowpass", 0.6);
+}
+
+/** Continuous, cancellable scene ambience: silence the second breath immediately on aim/death. */
+export function signalBreathing() {
+  const c = getCtx();
+  if (!c) return { update: (_active: boolean, _aimed: boolean) => {}, stop: () => {} };
+  const buffer = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const sources: AudioBufferSourceNode[] = [];
+  const nodes: AudioNode[] = [];
+  const layer = (frequency: number) => {
+    const source = c.createBufferSource(); source.buffer = buffer; source.loop = true;
+    const filter = c.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = frequency;
+    const gain = c.createGain(); gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(c.destination); source.start();
+    sources.push(source); nodes.push(source, filter, gain); return gain;
+  };
+  const own = layer(650), other = layer(330), staticGain = layer(1450);
+  return {
+    update: (active: boolean, aimed: boolean) => {
+      const t = c.currentTime;
+      own.gain.value = aimed ? 0 : (0.012 + Math.max(0, Math.sin(t * 2.1)) * 0.04) * masterVolume;
+      other.gain.value = active && !aimed ? (0.012 + Math.max(0, Math.sin(t * 1.1)) * 0.06) * masterVolume : 0;
+      staticGain.gain.value = active && aimed ? 0.025 * masterVolume : 0;
+    },
+    stop: () => { for (const s of sources) { try { s.stop(); } catch { /* ended */ } } for (const n of nodes) n.disconnect(); },
+  };
+}
