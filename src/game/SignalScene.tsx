@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createTunnelSurfaces } from "./tunnel-surfaces";
 import { drawHeldRifle } from "./held-rifle";
 import { Button } from "@/components/ui/button";
-import { clang, metalGroan, startDrone, unlockAudio, stopMusic, gunshot, dryClick, heavySplash, wetStep, signalBreathing, radioCarrier } from "./audio";
-import { SIGNAL_DOOR_Z, SIGNAL_MONOLOGUE, canOpenSignalDoor, monologueDue, waterLevel, signalMovement, SIGNAL_AMMO, STALKER_SPAWN_Z, STALKER_SPAWN_GAP, pullTrigger, stalkerInView, stalkerStep, stalkerHit, STALKER_SANK_LINE } from "./signal-flow";
+import { clang, metalGroan, startDrone, unlockAudio, stopMusic, gunshot, dryClick, heavySplash, wetStep, signalBreathing, pressureWhine, radioCarrier } from "./audio";
+import { SIGNAL_DOOR_Z, SIGNAL_MONOLOGUE, canOpenSignalDoor, monologueDue, waterLevel, signalMovement, SIGNAL_AMMO, STALKER_SPAWN_Z, STALKER_SPAWN_GAP, pullTrigger, stalkerInView, stalkerStep, stalkerHit, stalkerPressure, STALKER_SANK_LINE } from "./signal-flow";
 import { drawSignalStalker } from "./signal-stalker";
 
 const W = 480, H = 270, F = 255;
@@ -32,12 +32,14 @@ export default function SignalScene({ onDone }: { onDone: () => void }) {
     stopMusic();
     startDrone(0.9);
     const breathing = signalBreathing();
+    const pressure = pressureWhine();
     const keys = new Set<string>();
     let lastW = 0, sprint = false;
     const cam = { x: 0, z: 0.5, yaw: 0, bob: 0 };
     let aiming = false, aimK = 0;
     let rounds = SIGNAL_AMMO, recoil = 0, flash = false, flicker = 0;
     let stalkerZ = 0, spawned = false, dead = false, sinking = 0, sankTimer = -1, stalkerSteps = 0, closing = 0;
+    let stalkerAim = 0, pressureLevel = 0;
     let burstStop: (() => void) | undefined;
     const mdown = (e: MouseEvent) => {
       if (e.target !== canvas && document.pointerLockElement !== canvas) return;
@@ -165,11 +167,16 @@ export default function SignalScene({ onDone }: { onDone: () => void }) {
         if (step.vanished) { flicker = 0.45; burstStop?.(); burstStop = radioCarrier(0.5); }
       }
       breathing.update(spawned && !dead && !closing, targeted);
+      stalkerAim += ((targeted ? 1 : 0) - stalkerAim) * Math.min(1, dt * 5);
+      pressureLevel = stalkerPressure(cam.z, stalkerZ, spawned && !dead && !closing, targeted);
+      pressure.update(pressureLevel);
       if (dead) sinking = Math.min(1.2, sinking + dt * 0.55);
       if (sankTimer > 0 && (sankTimer -= dt) <= 0) { setLine(STALKER_SANK_LINE); lineTimer = 6; }
       canvas.dataset.stalker = dead ? "sunk" : spawned ? seen ? "visible" : "unseen" : "waiting";
       canvas.dataset.position = cam.z.toFixed(2);
       canvas.dataset.stalkerPosition = spawned ? stalkerZ.toFixed(2) : "";
+      canvas.dataset.pressure = pressureLevel.toFixed(2);
+      canvas.dataset.aimReaction = stalkerAim.toFixed(2);
 
       const due = monologueDue(cam.z, played);
       if (due !== null) { setLine(SIGNAL_MONOLOGUE[due].text); played++; lineTimer = 5; }
@@ -222,7 +229,7 @@ export default function SignalScene({ onDone }: { onDone: () => void }) {
           g.save();
           // Clip the sinking figure at the waterline.
           g.beginPath(); g.rect(0, 0, W, Math.max(0, sy)); g.clip();
-          drawSignalStalker(g, sx, sy, size, Math.max(0.4, 1 - p[2] / 22), sinking);
+          drawSignalStalker(g, sx, sy, size, Math.max(0.4, 1 - p[2] / 22), sinking, t, stalkerAim);
           g.restore();
           if (dead) {
             g.strokeStyle = shade([62, 75, 70], p[2]);
@@ -244,6 +251,12 @@ export default function SignalScene({ onDone }: { onDone: () => void }) {
         g.lineTo(W / 2 + 5, H / 2 + 13); g.fill(); flash = false;
       }
       if (flicker > 0) { flicker -= dt; g.fillStyle = Math.sin(t * 83) > 0 ? "rgba(170,185,172,0.12)" : "rgba(0,0,0,0.45)"; g.fillRect(0, 0, W, H); }
+      if (stalkerAim > 0.02) {
+        const edge = Math.round(stalkerAim * pressureLevel * 15);
+        g.fillStyle = `rgba(0,0,0,${stalkerAim * 0.28})`;
+        g.fillRect(0, 0, edge, H); g.fillRect(W - edge, 0, edge, H);
+        g.fillRect(0, 0, W, edge * 0.55); g.fillRect(0, H - edge * 0.55, W, edge * 0.55);
+      }
       if (closing > 0) {
         const edge = Math.min(0.5, closing / 4.4) * W;
         g.fillStyle = "#080b0b"; g.fillRect(0, 0, edge, H); g.fillRect(W - edge, 0, edge, H);
@@ -255,7 +268,7 @@ export default function SignalScene({ onDone }: { onDone: () => void }) {
     canvas.dataset.sceneReady = "1";
     return () => {
       cancelAnimationFrame(raf);
-      breathing.stop(); burstStop?.();
+      breathing.stop(); pressure.stop(); burstStop?.();
       window.removeEventListener("blur", clearInput);
       window.removeEventListener("keydown", down); window.removeEventListener("keyup", up);
       window.removeEventListener("mousemove", move); canvas.removeEventListener("click", click);

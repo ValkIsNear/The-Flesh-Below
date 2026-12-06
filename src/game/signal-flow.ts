@@ -70,3 +70,11 @@ export const STALKER_SANK_LINE = "It sank like it already knew how.";
 export function stalkerHit(cameraX: number, depth: number, waterY: number) {
   return depth > 0.06 && Math.abs(cameraX) < 0.34 && waterY <= 0 && waterY + 1.9 >= 0;
 }
+
+/** Proximity drives the suit's pressure whine; holding it under the crosshair adds strain. */
+export function stalkerPressure(camZ: number, stalkerZ: number, active: boolean, targeted: boolean) {
+  if (!active) return 0;
+  const distance = Math.abs(camZ - stalkerZ);
+  const proximity = Math.max(0, Math.min(1, (18 - distance) / (18 - STALKER_VANISH_RANGE)));
+  return Math.min(1, proximity * 0.75 + (targeted ? 0.35 : 0));
+}

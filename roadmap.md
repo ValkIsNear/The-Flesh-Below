@@ -1,4 +1,10 @@
-# Current task — English edition and developer entries
+# Current task — Signal stalker pressure and aim reaction
+- [x] Hide the stalker's arms and legs inside a coherent living darkness.
+- [x] Add proximity-driven pressure whine and air-loss audio, silenced after sinking.
+- [x] Add a subtle head/darkness reaction while Tamara aims at it.
+- [x] Test the rules and play through shooting, vanishing and door exit; capture the new silhouette.
+
+## Completed — English edition and developer entries
 - [x] Add and verify the Signal stalker, six-round aiming-only gun, sound, disappearance and door exit; deliver screenshot and direct scene link.
 - [x] Enable full 360-degree Signal look and camera-relative walking; retain the existing rifle and verify.
 - [x] Match Signal corridor to existing industrial textures with grey, lifeless walls; verify walking and look-back.

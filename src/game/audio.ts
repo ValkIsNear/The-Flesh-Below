@@ -362,3 +362,53 @@ export function signalBreathing() {
     stop: () => { for (const s of sources) { try { s.stop(); } catch { /* ended */ } } for (const n of nodes) n.disconnect(); },
   };
 }
+
+/** A failing pressure suit: thin whining metal, leaking air and a low chest-load rumble. */
+export function pressureWhine() {
+  const c = getCtx();
+  if (!c) return { update: (_intensity: number) => {}, stop: () => {} };
+  const output = c.createGain(); output.gain.value = 0; output.connect(c.destination);
+  const nodes: AudioNode[] = [output];
+  const sources: AudioScheduledSourceNode[] = [];
+
+  const whine = c.createOscillator(); whine.type = "triangle"; whine.frequency.value = 760;
+  const whineGain = c.createGain(); whineGain.gain.value = 0.12;
+  whine.connect(whineGain).connect(output); whine.start();
+  sources.push(whine); nodes.push(whine, whineGain);
+
+  const overtone = c.createOscillator(); overtone.type = "sine"; overtone.frequency.value = 1190;
+  const overtoneGain = c.createGain(); overtoneGain.gain.value = 0.045;
+  overtone.connect(overtoneGain).connect(output); overtone.start();
+  sources.push(overtone); nodes.push(overtone, overtoneGain);
+
+  const buffer = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const air = c.createBufferSource(); air.buffer = buffer; air.loop = true;
+  const airFilter = c.createBiquadFilter(); airFilter.type = "bandpass"; airFilter.frequency.value = 1850; airFilter.Q.value = 2.8;
+  const airGain = c.createGain(); airGain.gain.value = 0.16;
+  air.connect(airFilter).connect(airGain).connect(output); air.start();
+  sources.push(air); nodes.push(air, airFilter, airGain);
+
+  const pressure = c.createOscillator(); pressure.type = "sine"; pressure.frequency.value = 43;
+  const pressureGain = c.createGain(); pressureGain.gain.value = 0.2;
+  pressure.connect(pressureGain).connect(output); pressure.start();
+  sources.push(pressure); nodes.push(pressure, pressureGain);
+
+  return {
+    update: (intensity: number) => {
+      const amount = Math.max(0, Math.min(1, intensity));
+      const t = c.currentTime;
+      // Uneven pitch and leaking breath keep it organic rather than a steady alarm.
+      const strain = 0.55 + Math.max(0, Math.sin(t * 1.37)) * 0.45;
+      output.gain.setTargetAtTime(amount * strain * 0.16 * masterVolume, t, 0.06);
+      whine.frequency.setTargetAtTime(690 + amount * 260 + Math.sin(t * 0.91) * 85, t, 0.08);
+      overtone.frequency.setTargetAtTime(1100 + amount * 370 + Math.sin(t * 1.13) * 60, t, 0.08);
+      airFilter.frequency.setTargetAtTime(1550 + Math.sin(t * 0.73) * 500, t, 0.1);
+    },
+    stop: () => {
+      for (const source of sources) { try { source.stop(); } catch { /* already stopped */ } }
+      for (const node of nodes) node.disconnect();
+    },
+  };
+}

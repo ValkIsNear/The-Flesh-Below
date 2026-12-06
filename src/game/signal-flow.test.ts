@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { monologueDue, canOpenSignalDoor, SIGNAL_MONOLOGUE, signalMovement, pullTrigger, stalkerInView, stalkerStep, stalkerHit, SIGNAL_AMMO, STALKER_SPAWN_Z } from "./signal-flow";
+import { monologueDue, canOpenSignalDoor, SIGNAL_MONOLOGUE, signalMovement, pullTrigger, stalkerInView, stalkerStep, stalkerHit, stalkerPressure, SIGNAL_AMMO, STALKER_SPAWN_Z } from "./signal-flow";
 
 describe("signal corridor", () => {
   it("allows a full 360-degree turn without changing the movement position", () => {
@@ -64,5 +64,13 @@ describe("signal stalker & sidearm", () => {
     const r = stalkerStep(25, 23.6, false, 0.1);
     assert.equal(r.vanished, true);
     assert.equal(r.z, 16);
+  });
+  it("pressure grows nearby, intensifies under aim, and stops after sinking", () => {
+    const far = stalkerPressure(25, 15, true, false);
+    const near = stalkerPressure(25, 23.5, true, false);
+    assert.ok(near > far);
+    assert.ok(stalkerPressure(25, 15, true, true) > far);
+    assert.equal(stalkerPressure(25, 23.5, true, true), 1);
+    assert.equal(stalkerPressure(25, 15, false, true), 0);
   });
 });
