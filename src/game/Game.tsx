@@ -19,6 +19,7 @@ const ChaseCutscene = lazy(() => import("./ChaseCutscene"));
 const PraviGlas = lazy(() => import("./PraviGlas"));
 const SignalScene = lazy(() => import("./SignalScene"));
 const SignalEnter = lazy(() => import("./SignalEnter"));
+const RelayRoom = lazy(() => import("./RelayRoom"));
 
 type Scene = "title" | "intro" | "airlock" | "dive" | "husk" | "chase" | "return" | "morgue" | "credits" | "pravi-glas" | "signal" | "signal-enter" | "signal-relay" | "dev-unbuilt";
 
@@ -41,6 +42,7 @@ export default function Game({ devScene }: { devScene?: DevScene }) {
   useEffect(() => {
     if (scene === "dive" || scene === "return") startDrone(0.8);
     else if (scene === "husk") startDrone(1);
+    else if (scene === "signal-relay") startDrone(0.7);
     else if (scene === "airlock" || scene === "pravi-glas") startDrone(0.3);
     else stopDrone();
     // ambient music: starts after title, persists across scenes, stops on credits
@@ -120,7 +122,7 @@ export default function Game({ devScene }: { devScene?: DevScene }) {
       {scene === "pravi-glas" && progress.morgueCompleted && progress.creditsCompleted && <Suspense fallback={<LoadingPanel />}><PraviGlas initialLogOpen={devScene === "divelog"} entries={diveLog} onComplete={() => setDiveLog(entries => recordPraviGlas(entries, new Date()))} onContinue={() => setScene("signal-enter")} /></Suspense>}
       {scene === "signal-enter" && <Suspense fallback={null}><SignalEnter onDone={() => setScene("signal")} /></Suspense>}
       {scene === "signal" && progress.morgueCompleted && <Suspense fallback={<LoadingPanel />}><SignalScene onDone={() => setScene("signal-relay")} /></Suspense>}
-      {scene === "signal-relay" && <section className="pg-log" aria-label="Relay room"><header><h2>RELAY ROOM</h2></header><p>The bulkhead seals behind me.</p><p>DEV · Next room not built yet.</p><Button className="pg-btn" onClick={() => setScene("signal")}>Replay corridor</Button></section>}
+      {scene === "signal-relay" && progress.morgueCompleted && <Suspense fallback={<LoadingPanel />}><RelayRoom /></Suspense>}
       {scene === "dev-unbuilt" && <section className="pg-log" aria-label="Developer scene unavailable"><header><h2>DEV / {devScene?.toUpperCase()}</h2></header><p>This scene has not been built yet.</p><p>Post-morgue state initialized. No story events have been added.</p><Button className="pg-btn" onClick={() => setScene("pravi-glas")}>Comms</Button></section>}
       <Styles />
     </div>

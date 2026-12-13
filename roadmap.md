@@ -1,4 +1,9 @@
-# Current task — Signal stalker pressure and aim reaction
+# Current task — Relay room
+- [x] Solder the relay wire under the lamp while water rises.
+- [x] Break "Come home." through a second frequency; choose which channel to hold.
+- [ ] Ending after the choice (and stalker return) — next.
+
+## Completed — Signal stalker
 - [x] Hide the stalker's arms and legs inside a coherent living darkness.
 - [x] Add proximity-driven pressure whine and air-loss audio, silenced after sinking.
 - [x] Add a subtle head/darkness reaction while Tamara aims at it.
