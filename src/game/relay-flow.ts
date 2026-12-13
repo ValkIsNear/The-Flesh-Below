@@ -2,8 +2,8 @@
 export const SOLDER_RATE = 0.16; // progress per second while the iron is held on the joint
 export const SOLDER_DECAY = 0.03; // joint cools and loosens when released
 export const WATER_START = 0.12;
-export const WATER_RATE = 0.018; // water height (0..1 of the room) per second
-export const WATER_MAX = 0.62; // water stops at the bench edge — pressure, not drowning
+export const WATER_RATE = 0.008; // water height (0..1 of the room) per second
+export const WATER_MAX = 0.34; // water stops at the bench edge — pressure, not drowning
 
 export function relayStep(progress: number, water: number, holding: boolean, dt: number) {
   const next = holding ? progress + SOLDER_RATE * dt * (1 - water * 0.6) : progress - SOLDER_DECAY * dt;

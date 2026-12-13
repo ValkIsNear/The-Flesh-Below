@@ -18,4 +18,4 @@
 - Keep post-credits conversation branches and Dive Log event rules in a browser-safe pure module with tests; Game owns session log state, and dialogue choices must converge before advancing.
 - Start comms reception from terminal proximity and keep entry, options, branches, and shared ending in the conversation flow module; this preserves walking while preventing divergent scene endings.
 - Validate invisible scene search entries in the browser-safe dev-scenes module; reuse existing scenes and normal post-morgue state, and show an explicit developer-only unavailable view for scenes not yet built rather than inventing narrative.
-- Keep Relay room soldering, water and channel-choice rules in relay-flow with tests; RelayRoom renders them and stays open after the choice until the ending scene exists.
+- Keep Relay room soldering, water and channel-choice rules in relay-flow with tests; RelayRoom renders a walkable first-person room with the Signal projection, desaturated tunnel-surfaces and held rifle, lit from the bench lamp, and stays open after the choice until the ending exists.
