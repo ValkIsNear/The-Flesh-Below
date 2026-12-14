@@ -1,23 +1,42 @@
-// Pure rules for the Relay room: soldering the relay wire under the lamp while water rises.
-export const SOLDER_RATE = 0.16; // progress per second while the iron is held on the joint
-export const SOLDER_DECAY = 0.03; // joint cools and loosens when released
+// Pure rules for the Relay room: tuning the relay oscilloscope to R.'s carrier while water rises.
 export const WATER_START = 0.12;
-export const WATER_RATE = 0.008; // water height (0..1 of the room) per second
+export const WATER_RATE = 0.012; // water height (0..1 of the room) per second
 export const WATER_MAX = 0.34; // water stops at the bench edge — pressure, not drowning
 
-export function relayStep(progress: number, water: number, holding: boolean, dt: number) {
-  const next = holding ? progress + SOLDER_RATE * dt * (1 - water * 0.6) : progress - SOLDER_DECAY * dt;
-  return {
-    progress: Math.max(0, Math.min(1, next)),
-    water: Math.min(WATER_MAX, water + WATER_RATE * dt),
-    connected: next >= 1,
-  };
+export type Tune = { freq: number; amp: number; phase: number };
+export const TUNE_START: Tune = { freq: 0.2, amp: 0.25, phase: 0.85 };
+export const TUNE_TARGET: Tune = { freq: 0.62, amp: 0.78, phase: 0.31 };
+export const TUNE_TOLERANCE = 0.05; // each dial must sit this close to the carrier
+export const TUNE_LOCK_SECONDS = 1.5; // hold every dial in tolerance this long to lock
+export const TUNE_SPEED = 0.22; // dial travel per second
+
+export function waterStep(water: number, dt: number) {
+  return Math.min(WATER_MAX, water + WATER_RATE * dt);
+}
+
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export function turnDials(t: Tune, dFreq: number, dAmp: number, dPhase: number, dt: number): Tune {
+  return { freq: clamp(t.freq + dFreq * TUNE_SPEED * dt), amp: clamp(t.amp + dAmp * TUNE_SPEED * dt), phase: clamp(t.phase + dPhase * TUNE_SPEED * dt) };
+}
+
+/** 1 = perfect carrier match, 0 = far off. Driven by the worst dial. */
+export function tuneMatch(t: Tune, target: Tune = TUNE_TARGET) {
+  const worst = Math.max(Math.abs(t.freq - target.freq), Math.abs(t.amp - target.amp), Math.abs(t.phase - target.phase));
+  return clamp(1 - worst / 0.5);
+}
+export function inTolerance(t: Tune, target: Tune = TUNE_TARGET) {
+  return [t.freq - target.freq, t.amp - target.amp, t.phase - target.phase].every(d => Math.abs(d) <= TUNE_TOLERANCE);
+}
+/** Lock timer: fills while all dials are in tolerance, resets the moment one drifts out. */
+export function lockStep(held: number, t: Tune, dt: number) {
+  const next = inTolerance(t) ? held + dt : 0;
+  return { held: next, locked: next >= TUNE_LOCK_SECONDS };
 }
 
 export const RELAY_LINES = [
   "The lamp is the only dry thing in here.",
-  "The wire he asked for. Two ends. One joint.",
-  "Hold the iron still. Breathe through it.",
+  "His carrier is somewhere under the noise.",
+  "Find it before the water finds the bench.",
 ];
 
 export type RelayChannel = "r" | "other";

@@ -2,23 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createTunnelSurfaces } from "./tunnel-surfaces";
 import { drawHeldRifle } from "./held-rifle";
-import { clang, metalGroan, radioCarrier, softChime, unlockAudio, wetStep } from "./audio";
+import { clang, dryClick, heavySplash, metalGroan, pressureWhine, radioCarrier, softChime, unlockAudio, wetStep } from "./audio";
 import { signalMovement } from "./signal-flow";
-import { CHANNEL_CHOICES, OTHER_CHANNEL, RELAY_LINES, R_CHANNEL, WATER_START, channelAftermath, relayStep, type RelayChannel } from "./relay-flow";
+import { CHANNEL_CHOICES, OTHER_CHANNEL, RELAY_LINES, R_CHANNEL, TUNE_LOCK_SECONDS, TUNE_START, TUNE_TARGET, WATER_START, channelAftermath, inTolerance, lockStep, tuneMatch, turnDials, waterStep, type RelayChannel } from "./relay-flow";
 
-type Phase = "solder" | "channels" | "held";
+type Phase = "walk" | "tune" | "channels" | "held";
 const W = 480, H = 270, F = 255;
 const RX = 2, FLOOR = -1.25, CEIL = 0.95, BACK = 0, FRONT = 5.5;
 const BENCH_Z = 4.2, BENCH_Y = -0.45, LAMP: [number, number, number] = [0, 0.8, 4.3];
 
 // First-person Relay room in the same software projection and grey materials as the Signal corridor.
-// Walk to the bench and hold the iron (left mouse / Space) on the joint under the lamp while the water climbs.
+// Walk to the bench, open the relay oscilloscope (E / click) and tune three dials onto R.'s carrier while the water climbs.
 export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const phaseRef = useRef<Phase>("solder");
+  const phaseRef = useRef<Phase>("walk");
   const otherRef = useRef(false);
-  const [phase, setPhase] = useState<Phase>("solder");
-  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<Phase>("walk");
+  const [match, setMatch] = useState(0);
+  const [locking, setLocking] = useState(0);
   const [near, setNear] = useState(false);
   const [line, setLine] = useState(0);
   const [rShown, setRShown] = useState(0);
@@ -35,14 +36,15 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
     const surfaces = createTunnelSurfaces(true);
     const keys = new Set<string>();
     const cam = { x: 0, z: 1, yaw: 0, bob: 0 };
-    const s = { progress: 0, water: WATER_START };
-    let holding = false, nearRef = false, raf = 0, last = performance.now(), groan = 4, stepAcc = 0, shownProgress = -1;
-    const down = (e: KeyboardEvent) => { unlockAudio(); if (e.code === "Space") { e.preventDefault(); holding = true; } keys.add(e.code); };
-    const up = (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === "Space") holding = false; };
-    const mdown = (e: MouseEvent) => { if (e.target !== canvas && document.pointerLockElement !== canvas) return; unlockAudio(); canvas.requestPointerLock?.(); if (e.button === 0) holding = true; };
-    const mup = () => { holding = false; };
-    const move = (e: MouseEvent) => { if (document.pointerLockElement === canvas) cam.yaw += e.movementX * 0.0022; };
-    const blur = () => { keys.clear(); holding = false; };
+    const s = { tune: { ...TUNE_START }, held: 0, water: WATER_START, blackout: 0 };
+    let nearRef = false, raf = 0, last = performance.now(), groan = 3, burst = 6, stepAcc = 0, shownMatch = -1, wasIn = false;
+    const openScope = () => { if (phaseRef.current === "walk" && nearRef) { phaseRef.current = "tune"; setPhase("tune"); clang("hydraulic"); } };
+    const down = (e: KeyboardEvent) => { unlockAudio(); if (e.code === "Space") e.preventDefault(); if (e.code === "KeyE" && phaseRef.current === "walk") openScope(); keys.add(e.code); };
+    const up = (e: KeyboardEvent) => { keys.delete(e.code); };
+    const mdown = (e: MouseEvent) => { if (e.target !== canvas && document.pointerLockElement !== canvas) return; unlockAudio(); canvas.requestPointerLock?.(); if (e.button === 0) openScope(); };
+    const mup = () => {};
+    const move = (e: MouseEvent) => { if (document.pointerLockElement === canvas && phaseRef.current !== "tune") cam.yaw += e.movementX * 0.0022; };
+    const blur = () => { keys.clear(); };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur);
     window.addEventListener("mousedown", mdown); window.addEventListener("mouseup", mup); window.addEventListener("mousemove", move);
 
@@ -87,23 +89,32 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
       const ph = phaseRef.current;
-      const fwd = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
-      const side = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
-      if (keys.has("ArrowLeft")) cam.yaw -= dt; if (keys.has("ArrowRight")) cam.yaw += dt;
+      const tuning = ph === "tune";
+      const fwd = tuning ? 0 : (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
+      const side = tuning ? 0 : (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
+      if (!tuning && keys.has("ArrowLeft")) cam.yaw -= dt; if (!tuning && keys.has("ArrowRight")) cam.yaw += dt;
       const m = signalMovement(cam.yaw, fwd, side * 0.7, 1.2 * (1 - s.water * 0.5), dt);
       cam.x = Math.max(-RX + 0.3, Math.min(RX - 0.3, cam.x + m.x)); cam.z = Math.max(BACK + 0.4, Math.min(BENCH_Z - 0.75, cam.z + m.z));
       if (fwd || side) { cam.bob += dt * 6; stepAcc += Math.hypot(m.x, m.z); if (stepAcc > 0.9) { stepAcc = 0; clang("step"); wetStep(0.4); } }
       const isNear = Math.hypot(cam.x, BENCH_Z - cam.z) < 1.3 && Math.cos(cam.yaw) > 0.7;
       if (isNear !== nearRef) { nearRef = isNear; setNear(isNear); }
-      if (ph === "solder") {
-        const n = relayStep(s.progress, s.water, holding && isNear, dt); s.progress = n.progress; s.water = n.water;
-        const pr = Math.round(n.progress * 100); if (pr !== shownProgress) { shownProgress = pr; setProgress(n.progress); }
-        if (n.connected) { phaseRef.current = "channels"; setPhase("channels"); softChime(); }
-      } else s.water = relayStep(1, s.water, false, dt).water;
-      if ((groan -= dt) <= 0) { metalGroan(); groan = 8 + Math.random() * 6; }
-      canvas.dataset.joint = s.progress.toFixed(2);
+      if (tuning) {
+        const k = (p: string, n: string) => (keys.has(p) ? 1 : 0) - (keys.has(n) ? 1 : 0);
+        s.tune = turnDials(s.tune, k("KeyD", "KeyA"), k("KeyW", "KeyS"), k("KeyE", "KeyQ"), dt);
+        const l = lockStep(s.held, s.tune, dt); s.held = l.held;
+        const inT = inTolerance(s.tune); if (inT && !wasIn) radioCarrier(0.4); if (!inT && wasIn) dryClick(); wasIn = inT;
+        const mm = Math.round(tuneMatch(s.tune) * 100); if (mm !== shownMatch) { shownMatch = mm; setMatch(mm / 100); }
+        setLocking(Math.min(1, s.held / TUNE_LOCK_SECONDS));
+        if (l.locked) { phaseRef.current = "channels"; setPhase("channels"); softChime(); }
+      }
+      s.water = waterStep(s.water, dt);
+      // pressure events: valves burst, the lamp browns out — more often the further off the carrier is
+      if ((burst -= dt) <= 0) { burst = 4 + Math.random() * 5; if (ph === "walk" || ph === "tune") { heavySplash(); if (Math.random() < 0.6) { const w = pressureWhine(); w.update(0.5); window.setTimeout(w.stop, 1400); } s.blackout = 0.25 + Math.random() * 0.4; } }
+      if (tuning && Math.random() < dt * (1 - tuneMatch(s.tune)) * 0.8) s.blackout = Math.max(s.blackout, 0.12);
+      s.blackout = Math.max(0, s.blackout - dt);
+      canvas.dataset.match = tuneMatch(s.tune).toFixed(2);
 
-      const flick = (Math.sin(t * 17) > -0.9 ? 1 : 0.35) * (0.9 + Math.sin(t * 23) * 0.05);
+      const flick = s.blackout > 0 ? 0.04 : (Math.sin(t * 17) > -0.9 ? 1 : 0.35) * (0.9 + Math.sin(t * 23) * 0.05);
       const water = FLOOR + s.water * (CEIL - FLOOR);
       g.fillStyle = "#020303"; g.fillRect(0, 0, W, H);
       // room shell: ceiling, back/front walls, side walls — far tiles first
@@ -127,20 +138,17 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
       box(-0.55, 0.55, -0.4, 0.45, FRONT - 0.35, FRONT - 0.02, [46, 50, 52], flick);
       quad([proj(-0.45, 0.35, FRONT - 0.36), proj(0.45, 0.35, FRONT - 0.36), proj(0.45, -0.3, FRONT - 0.36), proj(-0.45, -0.3, FRONT - 0.36)], rgb([12, 14, 15], 1));
       const led = (x: number, y: number, c: [number, number, number]) => quad([proj(x, y, FRONT - 0.37), proj(x + 0.05, y, FRONT - 0.37), proj(x + 0.05, y - 0.05, FRONT - 0.37), proj(x, y - 0.05, FRONT - 0.37)], rgb(c, 0.6 + 0.4 * Math.sin(t * 5)));
-      led(0.3, 0.28, ph === "solder" ? [140, 30, 25] : [230, 160, 60]);
-      if (ph !== "solder") led(0.3, 0.18, otherRef.current ? [210, 90, 110] : [50, 30, 30]);
+      led(0.3, 0.28, ph === "walk" || ph === "tune" ? [140, 30, 25] : [230, 160, 60]);
+      if (ph === "channels" || ph === "held") led(0.3, 0.18, otherRef.current ? [210, 90, 110] : [50, 30, 30]);
       // bench
       box(-1.1, 1.1, BENCH_Y - 0.06, BENCH_Y, BENCH_Z - 0.45, BENCH_Z + 0.45, [58, 50, 44], flick);
       for (const x of [-1, 1]) box(x - 0.05, x + 0.05, water, BENCH_Y - 0.06, BENCH_Z - 0.05, BENCH_Z + 0.05, [36, 34, 32], flick);
       // wire: two ends meeting under the lamp, gap closes with the joint
-      const gap = (1 - s.progress) * 0.25, wy = BENCH_Y + 0.02;
+      const gap = ph === "walk" || ph === "tune" ? 0.06 : 0, wy = BENCH_Y + 0.02;
       g.lineWidth = 2; g.strokeStyle = rgb([190, 110, 60], lit(0, wy, BENCH_Z, flick));
       const line3 = (pts: [number, number, number][]) => { const ps = pts.map(p => proj(...p)); if (ps.some(p => p[2] < 0.06)) return; g.beginPath(); ps.forEach((p, i) => { const q = screen(p); if (i) g.lineTo(...q); else g.moveTo(...q); }); g.stroke(); };
       line3([[-0.95, wy, BENCH_Z + 0.2], [-0.6, wy + 0.04, BENCH_Z], [-0.02 - gap, wy, BENCH_Z - 0.1]]);
       line3([[0.02 + gap, wy, BENCH_Z - 0.1], [0.4, wy, BENCH_Z + 0.1], [0.3, -0.3, FRONT - 0.36]]);
-      if (holding && nearRef && ph === "solder") {
-        const p = proj(0, wy, BENCH_Z - 0.1); if (p[2] > 0.06) { const [x, y] = screen(p); g.fillStyle = Math.random() < 0.5 ? "#ffd27a" : "#fff2c0"; g.fillRect(x - 2 + Math.random() * 4, y - 2 + Math.random() * 4, 3, 3); g.fillStyle = "rgba(190,190,180,0.12)"; g.fillRect(x - 3, y - 10 - (t * 30) % 16, 6, 8); }
-      }
       // hanging lamp + light cone
       line3([[0, CEIL, LAMP[2]], [0, LAMP[1] + 0.08, LAMP[2]]]);
       box(-0.15, 0.15, LAMP[1] - 0.04, LAMP[1] + 0.08, LAMP[2] - 0.12, LAMP[2] + 0.12, [80, 70, 55], 1);
@@ -148,7 +156,20 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
       // water surface over everything below it
       quad([proj(-RX, water, BACK), proj(RX, water, BACK), proj(RX, water, FRONT), proj(-RX, water, FRONT)], "rgba(8,18,20,0.93)");
       for (let i = 0; i < 14; i++) { const z = BACK + 0.3 + i * 0.37, x = Math.sin(t * 0.8 + i * 2.1) * 1.4; const p = proj(x, water, z); if (p[2] > 0.06) { const [sx, sy] = screen(p); g.fillStyle = rgb([150, 110, 60], lit(x, water, z, flick) * 0.7); g.fillRect(sx, sy, Math.max(1, 14 / p[2]), 1); } }
-      drawHeldRifle(g, W, H, cam.bob, t, 0);
+      if (!tuning) drawHeldRifle(g, W, H, cam.bob, t, 0);
+      if (tuning) {
+        // relay oscilloscope, close-up: phosphor CRT with the buried carrier and Tamara's trace
+        const X = 70, Y = 28, SW = 340, SH = 180, m = tuneMatch(s.tune);
+        g.fillStyle = "rgba(4,10,8,0.96)"; g.fillRect(X, Y, SW, SH); g.strokeStyle = "#2c3a33"; g.lineWidth = 3; g.strokeRect(X, Y, SW, SH);
+        g.strokeStyle = "rgba(90,140,110,0.12)"; g.lineWidth = 1; for (let i = 1; i < 10; i++) { g.beginPath(); g.moveTo(X + i * SW / 10, Y); g.lineTo(X + i * SW / 10, Y + SH); g.stroke(); } for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(X, Y + i * SH / 6); g.lineTo(X + SW, Y + i * SH / 6); g.stroke(); }
+        const wave = (f: number, a: number, ph0: number, noise: number, col: string, w: number) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= SW; i += 2) { const u = i / SW; const y = Y + SH / 2 - Math.sin((u * (2 + f * 8) + ph0 * 2) * Math.PI * 2 + t * 0.6) * a * SH * 0.42 + (Math.random() - 0.5) * noise; if (i) g.lineTo(X + i, y); else g.moveTo(X + i, y); } g.stroke(); };
+        wave(TUNE_TARGET.freq, TUNE_TARGET.amp, TUNE_TARGET.phase, 26 * (1 - m) + 4, "rgba(120,200,150,0.35)", 1);
+        wave(s.tune.freq, s.tune.amp, s.tune.phase, 6 * (1 - m), inTolerance(s.tune) ? "#ffd27a" : "#e0903c", 2);
+        for (let i = 0; i < 260 * (1 - m); i++) { g.fillStyle = `rgba(150,200,170,${Math.random() * 0.35})`; g.fillRect(X + Math.random() * SW, Y + Math.random() * SH, 1, 1); }
+        g.fillStyle = "#8fbf9f"; g.font = "8px monospace";
+        g.fillText(`FREQ ${(s.tune.freq * 99).toFixed(1)}  AMP ${(s.tune.amp * 99).toFixed(1)}  PHASE ${(s.tune.phase * 360).toFixed(0)}°`, X + 6, Y + SH - 6);
+        g.fillText(s.held > 0 ? "CARRIER LOCK " + "█".repeat(Math.ceil(s.held / TUNE_LOCK_SECONDS * 10)) : "NO CARRIER", X + 6, Y + 11);
+      }
       g.fillStyle = "rgba(0,0,0,0.25)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
       raf = requestAnimationFrame(frame);
     };
@@ -172,10 +193,11 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
 
   return <div className="pg-root">
     <canvas ref={canvasRef} width={W} height={H} className="sg-canvas" aria-label="Relay room" />
-    <div className="pg-status">T-77 · RELAY ROOM<br />{phase === "solder" ? `JOINT ${Math.round(progress * 100)}%` : "RELAY LIVE"}</div>
-    {phase === "solder" && <div className="sg-hint">{near ? "hold left click / Space — solder · release and the joint cools" : "W/S move · A/D sidestep · click to look · walk to the bench"}</div>}
-    {phase === "solder" && <div className="pg-panel"><div className="pg-speaker">T-77 / INTERNAL</div><div className="pg-narration pg-line">{RELAY_LINES[line]}</div></div>}
-    {phase !== "solder" && <div className="pg-panel">
+    <div className="pg-status">T-77 · RELAY ROOM<br />{phase === "walk" ? "RELAY DEAD" : phase === "tune" ? `CARRIER MATCH ${Math.round(match * 100)}%${locking > 0 ? " · LOCKING" : ""}` : "RELAY LIVE"}</div>
+    {phase === "walk" && <div className="sg-hint">{near ? "E / click — open the relay oscilloscope" : "W/S move · A/D sidestep · click to look · walk to the bench"}</div>}
+    {phase === "tune" && <div className="sg-hint">A/D frequency · W/S amplitude · Q/E phase · match the buried carrier and hold it</div>}
+    {phase === "walk" && <div className="pg-panel"><div className="pg-speaker">T-77 / INTERNAL</div><div className="pg-narration pg-line">{RELAY_LINES[line]}</div></div>}
+    {(phase === "channels" || phase === "held") && <div className="pg-panel">
       {R_CHANNEL.slice(0, rShown).map(l => <div key={l} className="pg-line">{l}</div>)}
       {other && <div className="pg-line" style={{ color: "#c46a78" }}>[ 2nd FREQ ] {OTHER_CHANNEL}</div>}
       {phase === "channels" && other && <div style={{ display: "flex", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
