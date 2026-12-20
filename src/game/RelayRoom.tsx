@@ -197,6 +197,8 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
   }, [phase]);
 
   const choose = (c: RelayChannel) => { document.exitPointerLock?.(); setHeld(c); setPhase("held"); radioCarrier(0.6); onChoose?.(c); };
+  const transmission = R_CHANNEL[rShown - 1];
+  const speakerEnd = transmission?.indexOf(":") ?? -1;
 
   return <div className="pg-root">
     <canvas ref={canvasRef} width={W} height={H} className="sg-canvas" aria-label="Relay room" />
@@ -204,13 +206,19 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
     {phase === "walk" && <div className="sg-hint">{near ? "E / click — open the relay oscilloscope" : "W/S move · A/D sidestep · click to look · walk to the bench"}</div>}
     {phase === "tune" && <div className="sg-hint">A/D frequency · W/S amplitude · Q/E phase · match the buried carrier and hold it</div>}
     {phase === "walk" && <div className="pg-panel"><div className="pg-speaker">T-77 / INTERNAL</div><div className="pg-narration pg-line">{RELAY_LINES[line]}</div></div>}
-    {(phase === "channels" || phase === "held") && <div className="pg-panel">
-      {R_CHANNEL.slice(0, rShown).map(l => <div key={l} className="pg-line">{l}</div>)}
-      {other && <div className="pg-line" style={{ color: "#c46a78" }}>[ 2nd FREQ ] {OTHER_CHANNEL}</div>}
-      {phase === "channels" && other && <div style={{ display: "flex", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
+    {(phase === "channels" || phase === "held") && <section className="pg-panel" aria-label="Relay conversation" aria-live="polite">
+      {phase === "channels" && !other && <>
+        <div className="pg-speaker">{transmission ? transmission.slice(0, speakerEnd) : "R."}{transmission?.startsWith("T-77:") ? "" : " · RX / SIGNAL LOSS"}</div>
+        <div className="pg-line">{transmission ? transmission.slice(speakerEnd + 1).trim() : "…"}</div>
+      </>}
+      {phase === "channels" && other && <>
+        <div className="pg-speaker">2nd FREQ · NO CALLSIGN</div>
+        <div className="pg-line pg-echo">{OTHER_CHANNEL}</div>
+        <div className="pg-options">
         {CHANNEL_CHOICES.map(c => <Button key={c.id} className="pg-btn" onClick={() => choose(c.id)}>{c.label}</Button>)}
-      </div>}
-      {held && <><div className="pg-narration pg-line">{channelAftermath(held)}</div><div className="pg-speaker">DEV · Ending not built yet.</div></>}
-    </div>}
+        </div>
+      </>}
+      {held && <><div className="pg-speaker">{held === "r" ? "R. · CHANNEL HELD" : "2nd FREQ · CHANNEL HELD"}</div><div className="pg-narration pg-line">{channelAftermath(held)}</div><div className="pg-speaker">DEV · Ending not built yet.</div></>}
+    </section>}
   </div>;
 }
