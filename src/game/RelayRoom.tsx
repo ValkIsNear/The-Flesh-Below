@@ -113,6 +113,9 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
       if (tuning && Math.random() < dt * (1 - tuneMatch(s.tune)) * 0.8) s.blackout = Math.max(s.blackout, 0.12);
       s.blackout = Math.max(0, s.blackout - dt);
       canvas.dataset.match = tuneMatch(s.tune).toFixed(2);
+      canvas.dataset.freq = s.tune.freq.toFixed(2);
+      canvas.dataset.amp = s.tune.amp.toFixed(2);
+      canvas.dataset.phase = s.tune.phase.toFixed(2);
 
       const flick = s.blackout > 0 ? 0.04 : (Math.sin(t * 17) > -0.9 ? 1 : 0.35) * (0.9 + Math.sin(t * 23) * 0.05);
       const water = FLOOR + s.water * (CEIL - FLOOR);
@@ -185,8 +188,12 @@ export default function RelayRoom({ onChoose }: { onChoose?: (c: RelayChannel) =
 
   useEffect(() => {
     if (phase !== "channels") return;
-    const t = [window.setTimeout(() => { radioCarrier(1.6); setRShown(1); }, 600), window.setTimeout(() => { radioCarrier(1.2); setRShown(2); }, 3200), window.setTimeout(() => setOther(true), 5600)];
-    return () => t.forEach(clearTimeout);
+    const timers = R_CHANNEL.map((_, i) => window.setTimeout(() => {
+      radioCarrier(i === 0 ? 1.6 : 1.2);
+      setRShown(i + 1);
+    }, 600 + i * 2200));
+    timers.push(window.setTimeout(() => setOther(true), 600 + R_CHANNEL.length * 2200));
+    return () => timers.forEach(clearTimeout);
   }, [phase]);
 
   const choose = (c: RelayChannel) => { document.exitPointerLock?.(); setHeld(c); setPhase("held"); radioCarrier(0.6); onChoose?.(c); };

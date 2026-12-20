@@ -13,8 +13,9 @@ export const INTRO_EPIGRAPH = [
 
 export const INTRO_PROSE: Line[] = [
   { kind: "narration", text: "The beam from my suit cut through the murk, catching something drifting ahead — something that shouldn't be moving. Not like that." },
-  { kind: "narration", text: "It was a suit, adrift in the current, one arm twisted back at a sickening angle, the other limp, trailing like a broken wing. And below the waist… nothing. Just a ragged tear of fabric and dark water where a leg should have been." },
-  { kind: "narration", text: "I knew that suit. I knew the way the shoulder plates were scuffed, the faint burn mark on the left breastplate — a jagged line we'd etched together, a secret joke that wasn't funny anymore." },
+  { kind: "narration", text: "It was a suit, one arm twisted back at a sickening angle, the other limp, trailing like a broken wing. And below the waist… nothing. Just a ragged tear of fabric and dark water where a leg should have been." },
+  { kind: "narration", text: "I knew the scuffed shoulder plates and the faint burn mark on the left breastplate — a jagged line we'd etched together, a secret joke that wasn't funny anymore." },
+  // Canon: this memory and the morgue's four-hundred-hour reading deliberately disagree.
   { kind: "narration", text: "She'd been gone a week. A full week." },
 ];
 
@@ -32,8 +33,8 @@ export const AIRLOCK_LINES: Line[] = [
 ];
 
 export const HUSK_LINES: Line[] = [
-  { kind: "sfx", text: "— Sector Gamma-7. Three thousand meters. The suit's beam catches something drifting. —" },
-  { kind: "narration", text: "A suit. One leg torn away. Faceplate shattered, blinded by the pressure. The body listing in the current, slow and dreamlike, as if still asleep." },
+  { kind: "sfx", text: "— Sector Gamma-7. Three thousand meters. The current carries the suit into the beam. —" },
+  { kind: "narration", text: "One leg torn away. Faceplate shattered by the pressure. It turns slowly in the current, weightless as discarded equipment." },
   { kind: "narration", text: "I knew that suit." },
   { kind: "radio", speaker: "SYSTEM", text: "Warning. Bio-mass reacting to your presence." },
   { kind: "narration", text: "The faceplate flickers. The bio-meat on the helmet's seams pulses — and, for an instant, it takes the shape of her face. The girl I left on the surface without saying goodbye." },
@@ -50,8 +51,9 @@ export const MORGUE_LINES: Line[] = [
   { kind: "narration", text: "\"T-77 reporting,\" I say, my voice flat. \"Body located, Sector Gamma-7. Suit compromised. One limb missing. Visor shattered.\"" },
   { kind: "radio", speaker: "SYSTEM", text: "Time of discovery?" },
   { kind: "narration", text: "\"Standard sweep. Approximately four hundred hours.\"" },
+  { kind: "radio", speaker: "SYSTEM", text: "Elapsed-time reading unreliable. Pressure distortion." },
   { kind: "radio", speaker: "SYSTEM", text: "Cause of death?" },
-  { kind: "narration", text: "\"Unknown. No visible trauma beyond limb severance. Visor damage suggests pressure breach.\" I do not mention the way the body drifted. The emptiness in the suit. The way it looked like it was still sleeping." },
+  { kind: "narration", text: "\"Unknown. No visible trauma beyond limb severance. Visor damage suggests pressure breach.\" I do not mention the way the body drifted. The emptiness in the suit. The current moving through it." },
   { kind: "radio", speaker: "SYSTEM", text: "Subject ID?" },
   { kind: "narration", text: "I hesitate. Just for a second. Then I force the words out. \"Unknown. No serial visible. Suit markings… inconsistent with registry.\"" },
   { kind: "narration", text: "They turn. They walk out. The door slides shut. Alone with the slab, with the cold, with her." },

@@ -89,7 +89,7 @@ export const COMMS_END: RadioBeat[] = [
   { id: "echo", speaker: "CHANNEL 02", text: "Come home.", echo: true, pause: 2500 },
   { id: "warm-switch", text: "I take my hand off the switch. The metal is still warm. I tell myself it is warm from his voice. I do not let myself think about what else might have been breathing into it." },
   { id: "gear", text: "I take my gear. I walk toward the bulkhead. I do not look back at the channel, because I know that if I look back, I will sit down in that chair and I will not get up again." },
-  { id: "cold-water", text: "The water is colder than it was thirty minutes ago." },
+  { id: "bulkhead-dark", text: "Beyond the bulkhead, the lower corridor has no lights." },
 ];
 export type DiveLogEntry = { id: string; date: string; record: string };
 export function recordPraviGlas(entries: DiveLogEntry[], at: Date): DiveLogEntry[] {

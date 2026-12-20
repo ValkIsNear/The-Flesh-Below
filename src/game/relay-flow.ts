@@ -34,13 +34,18 @@ export function lockStep(held: number, t: Tune, dt: number) {
 }
 
 export const RELAY_LINES = [
-  "The lamp is the only dry thing in here.",
-  "His carrier is somewhere under the noise.",
-  "Find it before the water finds the bench.",
+  "Emergency lamp. One dry bench. Water still rising.",
+  "R.'s carrier is buried under the station noise.",
+  "Live terminals. Wet gloves. I keep my hands steady.",
 ];
 
 export type RelayChannel = "r" | "other";
-export const R_CHANNEL = ["R.: —ou there? T-77, I'm getting— relay's live—", "R.: Junction box. Stay on this. Stay on m—"];
+export const R_CHANNEL = [
+  "R.: T-77. Relay current is stable. You can leave the box.",
+  "T-77: Your carrier is still breaking up.",
+  "R.: It will hold long enough. Get out of the water.",
+  "T-77: R., there is another carrier on this band.",
+];
 export const OTHER_CHANNEL = "Come home.";
 export const CHANNEL_CHOICES: { id: RelayChannel; label: string }[] = [
   { id: "r", label: "Hold R.'s channel" },
@@ -48,6 +53,6 @@ export const CHANNEL_CHOICES: { id: RelayChannel; label: string }[] = [
 ];
 export function channelAftermath(id: RelayChannel) {
   return id === "r"
-    ? "I turn the dial until it's only him and static. The other frequency keeps glowing on the panel."
-    : "I let his voice break apart. The other frequency stays clean. It doesn't say anything else.";
+    ? "I hold R.'s carrier open. His breathing returns between bursts of static. The second trace stays on the glass: no callsign, no origin."
+    : "I open the second frequency. R.'s carrier drops into noise. The voice says nothing else. The trace remains steady.";
 }

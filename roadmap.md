@@ -1,4 +1,10 @@
-# Current task — Relay room
+# Current task — Story polish
+- [x] Preserve the canonical week/four-hundred-hour contradiction and mark the instrument reading unreliable.
+- [x] Remove duplicated suit-recognition and cold-water beats while retaining deliberate echoes.
+- [x] Replace Relay placeholder dialogue with a cold, technical exchange and retain both channel choices.
+- [x] Verify the revised scenes in the running game.
+
+# Relay room
 - [x] Solder the relay wire under the lamp while water rises.
 - [x] Break "Come home." through a second frequency; choose which channel to hold.
 - [ ] Ending after the choice (and stalker return) — next.

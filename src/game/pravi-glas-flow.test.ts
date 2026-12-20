@@ -15,7 +15,7 @@ describe("Pravi glas canon", () => {
       const ids = beats.map(b => b.id);
       assert.equal(beats.filter(b => b.id === choice).length, 1);
       assert.deepEqual(confessionBranch(choice).slice(-COMMS_END.length), COMMS_END);
-      const order = ["reception", "identification", choice, "convergence", "wires", "promise", "echo", "cold-water"];
+      const order = ["reception", "identification", choice, "convergence", "wires", "promise", "echo", "bulkhead-dark"];
       for (let i = 1; i < order.length; i++) assert.ok(ids.indexOf(order[i]) > ids.indexOf(order[i - 1]));
       assert.equal(beats.filter(b => b.echo).length, 1);
       assert.equal(beats.filter(b => b.id === "convergence").length, 1);
